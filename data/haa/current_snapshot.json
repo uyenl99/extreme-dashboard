@@ -1,15 +1,15 @@
 {
   "signal_date": "2026-11-30",
-  "as_of": "2026-11-30",
+  "as_of": "2026-12-01",
   "execution_date": "2026-12-01",
-  "pending": true,
+  "pending": false,
   "execution": "next-session open",
-  "portfolio_return": 0.0,
-  "entry_equity_factor": 1.0,
+  "portfolio_return": 0.005869050515156848,
+  "entry_equity_factor": 1.0059692580761166,
   "previous_weights": {
     "SPY": 0.25399969026954294,
     "IWM": 0.25568047364408536,
-    "EFA": 0.2549191120009833,
+    "EFA": 0.25491911200098333,
     "EEM": 0.0,
     "VNQ": 0.0,
     "PDBC": 0.23540072408538895,
@@ -21,34 +21,34 @@
   },
   "prices": {
     "EFA": {
-      "entry_open": null,
-      "latest_close": 100.43000030517578,
-      "total_return": 0.0
+      "entry_open": 101.09500122070312,
+      "latest_close": 101.0,
+      "total_return": -0.0009397222370641778
     },
     "IEF": {
-      "entry_open": null,
-      "latest_close": 91.62999725341797,
-      "total_return": 0.0
+      "entry_open": 90.97000122070312,
+      "latest_close": 90.5199966430664,
+      "total_return": -0.00494673597447759
     },
     "IWM": {
-      "entry_open": null,
-      "latest_close": 273.6000061035156,
-      "total_return": 0.0
+      "entry_open": 274.19000244140625,
+      "latest_close": 275.5199890136719,
+      "total_return": 0.004850601992863801
     },
     "PDBC": {
-      "entry_open": null,
-      "latest_close": 17.489999771118164,
-      "total_return": 0.0
+      "entry_open": 17.774999618530273,
+      "latest_close": 17.829999923706055,
+      "total_return": 0.0030942507092064364
     },
     "SGOV": {
-      "entry_open": null,
-      "latest_close": 100.70999908447266,
-      "total_return": 0.0
+      "entry_open": 100.41000366210938,
+      "latest_close": 100.4000015258789,
+      "total_return": -9.961294557991884e-05
     },
     "SPY": {
-      "entry_open": null,
-      "latest_close": 732.9199829101562,
-      "total_return": 0.0
+      "entry_open": 735.52001953125,
+      "latest_close": 739.0499877929688,
+      "total_return": 0.004799282368912916
     }
   }
 }
