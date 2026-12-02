@@ -122,7 +122,7 @@ def current_allocation_snapshot(daily, partial_return, partial_spy):
         "Holdings": str(daily.iloc[-1]["holding"]),
         "Return": partial_return,
         "SPY": partial_spy,
-        "Status": f"Open through {latest_day:%Y-%m-%d}",
+        "Status": f"Open ({partial_return:+.2%})",
     }
 
 

@@ -58,7 +58,7 @@ class MonthEndTransitionTests(unittest.TestCase):
 
         self.assertEqual(current["Month"], "2026-09")
         self.assertEqual(current["Holdings"], "XLE")
-        self.assertEqual(current["Status"], "Open through 2026-09-30")
+        self.assertEqual(current["Status"], "Open (+7.89%)")
 
 
 if __name__ == "__main__":
