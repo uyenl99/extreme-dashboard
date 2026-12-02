@@ -54,6 +54,9 @@ def table(frame, percent_columns=()):
                 number = float(value)
                 text = f"{number * 100:.2f}%"
                 css = "positive" if number > 0 else "negative" if number < 0 else "muted"
+            elif column == "Status" and str(value).startswith("Open ("):
+                css = metric_class(value) or "muted"
+                text = f'<span style="font-weight:600">{html.escape(str(value))}</span>'
             else:
                 text, css = html.escape(str(value)), ""
             cells.append(f'<td class="{css}">{text}</td>')
