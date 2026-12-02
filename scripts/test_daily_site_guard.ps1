@@ -287,7 +287,9 @@ Assert-Contains "position-calculator.js" @("Next Day's MOO Orders", 'Estimated V
 Assert-NotContains "api/_member-content/mean-reversion.html" @('<h2>Latest MOO Orders</h2>', 'Latest order execution date:')
 Assert-NotContains "haa.html" @('data-model-weights', 'id="current-month"', '<h2>Latest Alert</h2>')
 Assert-Contains "api/_member-content/haa.html" @('data-model-weights', 'id="current-month"', '<h2>Latest Alert</h2>')
-Assert-Contains "api/_member-content/momentum2.html" @('Open through')
+# The position table now describes the pricing date as "Mark-to-market through".
+# Accept the prior wording as well so older generated pages can still be refreshed.
+Assert-ContainsAny "api/_member-content/momentum2.html" @('Mark-to-market through ', 'Open through ')
 Assert-ContainsAny "api/_member-content/momentum2.html" @('Executed; marked through', 'Pending next-session open')
 Assert-SectionRowCount "api/_member-content/momentum2.html" "Latest 20 Historical Trades" 20
 Assert-Contains "api/_member-content/momentum.html" @('<strong>Portfolio return:</strong>', '<strong>SPY:</strong>')

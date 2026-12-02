@@ -239,13 +239,24 @@ function Wait-ForVercelProduction([string]$Commit) {
 }
 
 function Close-PriorCardPr {
-    $result = Invoke-NativeQuiet { & $gh pr list --repo $repo --head $previewBranch --state open --json number,url }
-    if ($result.ExitCode -ne 0) { throw "Could not inspect prior $cardName pull requests." }
+    $owner = ($repo -split '/', 2)[0]
+    $result = $null
+    for ($attempt = 1; $attempt -le 4; $attempt++) {
+        $result = Invoke-NativeQuiet {
+            & $gh api --method GET "repos/$repo/pulls" -f state=open -f "head=${owner}:$previewBranch"
+        }
+        if ($result.ExitCode -eq 0) { break }
+        if ($attempt -lt 4) {
+            Write-Warning "Could not inspect prior $cardName pull requests (attempt $attempt of 4); retrying."
+            Start-Sleep -Seconds (5 * $attempt)
+        }
+    }
+    if ($result.ExitCode -ne 0) { throw "Could not inspect prior $cardName pull requests after 4 attempts." }
     $items = @(($result.Output -join "`n") | ConvertFrom-Json)
     foreach ($item in $items) {
         if (-not $item) { continue }
         & $gh pr close $item.number --repo $repo --comment "Superseded by the next independent $cardName update."
-        if ($LASTEXITCODE -ne 0) { throw "Could not close superseded pull request $($item.url)." }
+        if ($LASTEXITCODE -ne 0) { throw "Could not close superseded pull request $($item.html_url)." }
     }
 }
 
