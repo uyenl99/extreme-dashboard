@@ -1,6 +1,6 @@
 {
   "signal_date": "2026-11-30",
-  "as_of": "2026-12-08",
+  "as_of": "2026-12-09",
   "execution_date": "2026-12-01",
   "pending": false,
   "execution": "next-session open",
@@ -22,23 +22,23 @@
   "prices": {
     "EFA": {
       "entry_open": 101.0999984741211,
-      "latest_close": 101.55000305175781,
-      "total_return": 0.0044510839211526765
+      "latest_close": 101.80000305175781,
+      "total_return": 0.006923883167178291
     },
     "IEF": {
       "entry_open": 90.9800033569336,
-      "latest_close": 90.87000274658203,
-      "total_return": -0.0012090635996132582
+      "latest_close": 91.26000213623047,
+      "total_return": 0.0030775859415874685
     },
     "IWM": {
       "entry_open": 274.19000244140625,
-      "latest_close": 270.489990234375,
-      "total_return": -0.013494336679259256
+      "latest_close": 272.44000244140625,
+      "total_return": -0.006382435480571491
     },
     "PDBC": {
       "entry_open": 17.770000457763672,
-      "latest_close": 13.210000038146973,
-      "total_return": -0.25661228487050747
+      "latest_close": 13.3100004196167,
+      "total_return": -0.2509848015337788
     },
     "SGOV": {
       "entry_open": 100.41000366210938,
@@ -47,8 +47,8 @@
     },
     "SPY": {
       "entry_open": 735.52001953125,
-      "latest_close": 724.3599853515625,
-      "total_return": -0.015172984940368894
+      "latest_close": 724.75,
+      "total_return": -0.014642727927533183
     }
   }
 }
