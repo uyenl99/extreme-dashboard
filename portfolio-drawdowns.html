@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Combined portfolio drawdowns vs. SPY and 60/40 | Extreme Trading Inc.</title>
+<meta name="description" content="Compare daily drawdowns, worst losses and recovery dates for the hypothetical Combined Portfolio, SPY and a monthly rebalanced 60/40 SPY/IEF portfolio, July 2016–December 2026.">
+<link rel="canonical" href="https://www.extremetradinginc.com/portfolio-drawdowns.html">
+<link rel="stylesheet" href="phase1-site/site.css">
+<script defer src="/site-auth-nav.js?v=5"></script>
+<style>
+article{max-width:960px;margin:auto;padding:42px clamp(16px,4vw,40px);font:1.05rem/1.65 Arial,sans-serif}
+article h1{font-size:clamp(2rem,5vw,3.1rem);line-height:1.1;margin:.35em 0}
+article h2{font-size:1.45rem;margin-top:1.7em}article a{color:#0759a3}
+figure{margin:2em 0}figure img{width:100%;height:auto;display:block}
+.legend{display:flex;gap:1em;flex-wrap:wrap;font-weight:bold}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:.55em;border-bottom:1px solid #cbd5df}thead{background:#edf2f7}
+@media(max-width:680px){nav{flex-wrap:wrap}.navlinks{display:flex;flex-wrap:wrap;gap:10px}.navlinks a{margin:0}}
+</style></head>
+<body>
+<nav class="site-nav"><strong class="brand">Extreme Trading Inc.</strong><div class="navlinks"><a href="index.html">Home</a><a href="strategies.html">Strategies</a><a href="subscribe.html">Subscribe</a><a href="members.html">Login</a><a href="about.html">About</a><a href="contact.html">Contact</a></div></nav>
+<main><article>
+<header><small>PORTFOLIO RESEARCH · JULY 19, 2016 – DECEMBER 11, 2026</small>
+<h1>How far did the combined portfolio fall compared with SPY and 60/40?</h1>
+<p>The combined portfolio’s largest decline from a previous high was <strong>15.08%</strong> in this backtest. Over the same dates, SPY fell as much as <strong>33.72%</strong> and a 60/40 stock–Treasury portfolio fell <strong>21.20%</strong>. Each reached its low in a different market episode.</p></header>
+<figure><figcaption><strong>Distance below the previous closing high</strong><div class="legend"><span style="color:#0759a3">━ Combined portfolio</span><span style="color:#a53d29">━ SPY</span><span style="color:#735299">━ 60/40</span></div></figcaption>
+<img src="portfolio-drawdowns.svg" width="875" height="295" alt="Daily drawdown chart. SPY fell deepest in 2020, the 60/40 portfolio in 2022, and the combined portfolio in 2026."><small>Zero marks a portfolio high. A reading of −10% means $100 at the previous high had fallen to $90.</small></figure>
+<h2>When did each portfolio recover?</h2>
+<div class="scroll"><table><thead><tr><th>Portfolio</th><th>Worst drawdown</th><th>Prior high</th><th>Trough</th><th>Prior high regained</th></tr></thead><tbody>
+<tr><th>Combined</th><td>−15.08%</td><td>Aug 27, 2026</td><td>Nov 20, 2026</td><td>Still below on Dec 11, 2026</td></tr>
+<tr><th>SPY</th><td>−33.72%</td><td>Feb 19, 2020</td><td>Mar 23, 2020</td><td>Aug 10, 2020</td></tr>
+<tr><th>60/40</th><td>−21.20%</td><td>Dec 27, 2021</td><td>Oct 14, 2022</td><td>Feb 23, 2024</td></tr>
+</tbody></table></div>
+<p>On March 23, 2020, when SPY was 33.72% below its high, the combined portfolio was 3.72% below its own. The comparison reversed on November 20, 2026. The combined portfolio was down 15.08%, while SPY was down 11.46% and 60/40 was down 6.96%. By December 11 the combined portfolio had narrowed its drawdown to 8.43%.</p>
+<h2>How the comparison works</h2>
+<p>All three portfolios start at $30,000 on the first shared trading date. The combined model starts with $10,000 each in ETF1 momentum, Hybrid Asset Allocation and stock mean reversion. Each compounds independently, with no rebalancing between strategies. The model charges 0.05% on each buy and sell. The 60/40 benchmark rebalances monthly into 60% SPY and 40% IEF, with 0.05% trading costs.</p>
+<p>For each shared session, drawdown equals closing portfolio value divided by its highest closing value so far, minus one. Recovery is the first subsequent close at or above the previous high. Intraday losses can be larger.</p>
+<p>These are hypothetical combined-strategy results. Extreme OS has a separate discretionary trading record. Future losses can exceed those shown here.</p>
+<p><a href="combined-portfolio.html">Explore the combined portfolio’s equity curve and monthly returns</a> · <a href="hypothetical-performance.html">Hypothetical performance disclosure</a></p>
+</article></main></body></html>
