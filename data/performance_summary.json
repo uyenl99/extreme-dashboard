@@ -1,6 +1,6 @@
 {
-  "current_equity": "$67,355",
-  "total_return": "6689.8%",
+  "current_equity": "$67,391",
+  "total_return": "6693.4%",
   "annual_return": "21.3%",
   "sharpe_ratio": "0.66",
   "max_drawdown": "-61.1%",
@@ -8,5 +8,5 @@
   "number_of_trades": "5,152",
   "win_trades_pct": "73.6%",
   "start_date": "2005-02-17",
-  "last_update": "2026-12-15"
+  "last_update": "2026-12-16"
 }
