@@ -87,7 +87,7 @@ def calendar_rows(payload, date):
     return rows
 
 
-def fetch_earnings_for_sessions(sessions, opener=urllib.request.urlopen):
+def fetch_earnings_for_sessions(sessions, opener=urllib.request.urlopen, *, snapshot=None):
     """Return ticker -> earnings date from Nasdaq; raise if any session is unavailable."""
     earnings = {}
     headers = {
@@ -109,6 +109,8 @@ def fetch_earnings_for_sessions(sessions, opener=urllib.request.urlopen):
                     ticker = str(row.get("symbol", "")).strip().upper()
                     if ticker:
                         earnings.setdefault(ticker, date)
+                if snapshot is not None:
+                    snapshot[date] = payload
                 last_error = None
                 break
             except Exception as error:
@@ -154,7 +156,7 @@ def select_orders(day, positions, cash, execution, cost_rate=.0005, max_hold_day
     return orders
 
 
-def screened_orders(day, positions, cash, signal_date, execution, cost_rate, max_hold_days):
+def screened_orders(day, positions, cash, signal_date, execution, cost_rate, max_hold_days, snapshot=None):
     """Only require a verified calendar when a buy could actually be sent."""
     args = (day, positions, cash, execution, cost_rate, max_hold_days)
     provisional = select_orders(*args)
@@ -163,10 +165,25 @@ def screened_orders(day, positions, cash, signal_date, execution, cost_rate, max
         return provisional, {}, ()
     sessions = next_trading_sessions(signal_date, count=5)
     print(f"Checking Nasdaq earnings from {sessions[0]:%Y-%m-%d} through {sessions[-1]:%Y-%m-%d}")
-    earnings = fetch_earnings_for_sessions(sessions)
+    earnings = fetch_earnings_for_sessions(sessions, snapshot=snapshot)
     # Screen every candidate, including lower-ranked replacements.
     excluded = {t: earnings[t] for t in sorted(day.index[day.entry_signal]) if t in earnings}
     return select_orders(*args, excluded_entries=excluded), excluded, sessions
+
+
+def save_calendar(source, signal_date, sessions, snapshot):
+    dates = [d.strftime("%Y-%m-%d") for d in sessions]
+    if len(dates) != 5 or sorted(snapshot) != dates:
+        raise ValueError("Incomplete earnings calendar")
+    for date in dates:
+        calendar_rows(snapshot[date], date)
+    directory = source / "verified_earnings"
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"{dates[0]}.json"
+    temp = path.with_suffix(".tmp")
+    temp.write_text(json.dumps({"signal_date": str(signal_date.date()), "sessions": snapshot}),
+                    encoding="utf-8")
+    temp.replace(path)
 
 
 def render_orders(payload, results_through):
@@ -225,9 +242,10 @@ def main():
         raise ValueError("No current signal bars")
     day = pd.DataFrame(rows).set_index("ticker")
     print(f"Loaded {len(day)} current prices, {len(positions)} holdings and {int(day.entry_signal.sum())} entry signals")
+    snapshot = {}
     orders, excluded, earnings_sessions = screened_orders(
         day, positions, float(equity.iloc[-1].cash), signal_date, execution,
-        config.TRANSACTION_COST_BPS / 10000, config.MAX_HOLD_DAYS)
+        config.TRANSACTION_COST_BPS / 10000, config.MAX_HOLD_DAYS, snapshot)
     payload = dict(signal_date=str(signal_date.date()), execution_date=str(execution.date()),
                    generated_at=pd.Timestamp.now(tz="UTC").isoformat(), orders=orders,
                    evaluated_tickers=len(rows), excluded_stale_tickers=stale)
@@ -238,6 +256,9 @@ def main():
             f"Excluded from new entries for earnings during the next five NYSE sessions "
             f"({window}): {details}. This alert filter does not change historical backtest results.")
         payload["excluded_earnings_tickers"] = excluded
+    if snapshot:
+        # Only a complete, validated five-day calendar may be replayed at the next open.
+        save_calendar(args.source, signal_date, earnings_sessions, snapshot)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(payload, indent=2, allow_nan=False) + '\n', encoding="utf-8")
     print(f'Next-session MOO orders: {signal_date.date()} -> {execution.date()}; {len(orders)} orders; {len(rows)} current tickers; {len(stale)} stale tickers excluded.')
