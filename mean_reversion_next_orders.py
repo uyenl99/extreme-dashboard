@@ -69,10 +69,11 @@ def fetch_earnings_for_sessions(sessions, opener=urllib.request.urlopen):
     """Return ticker -> earnings date from Nasdaq; raise if any session is unavailable."""
     earnings = {}
     headers = {
-        "User-Agent": "Mozilla/5.0",
+        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept-Language": "en-US,en;q=0.9",
         "Accept": "application/json, text/plain, */*",
         "Origin": "https://www.nasdaq.com",
-        "Referer": "https://www.nasdaq.com/",
+        "Referer": "https://www.nasdaq.com/market-activity/earnings",
     }
     for session in sessions:
         date = pd.Timestamp(session).strftime("%Y-%m-%d")
@@ -94,6 +95,7 @@ def fetch_earnings_for_sessions(sessions, opener=urllib.request.urlopen):
                 break
             except Exception as error:
                 last_error = error
+                print(f"Nasdaq calendar {date}, attempt {attempt + 1}/3: {type(error).__name__}: {error}")
                 if attempt < 2:
                     time.sleep(2 ** attempt)
         if last_error is not None:
@@ -132,6 +134,21 @@ def select_orders(day, positions, cash, execution, cost_rate=.0005, max_hold_day
                            estimated_notional=float(notional), reference_close=float(row.close),
                            reason="Ranked entry signal"))
     return orders
+
+
+def screened_orders(day, positions, cash, signal_date, execution, cost_rate, max_hold_days):
+    """Only require a verified calendar when a buy could actually be sent."""
+    args = (day, positions, cash, execution, cost_rate, max_hold_days)
+    provisional = select_orders(*args)
+    if not any(order["action"] == "Buy" for order in provisional):
+        print("No executable buys. No earnings lookup required.")
+        return provisional, {}, ()
+    sessions = next_trading_sessions(signal_date, count=5)
+    print(f"Checking Nasdaq earnings from {sessions[0]:%Y-%m-%d} through {sessions[-1]:%Y-%m-%d}")
+    earnings = fetch_earnings_for_sessions(sessions)
+    # Screen every candidate, including lower-ranked replacements.
+    excluded = {t: earnings[t] for t in sorted(day.index[day.entry_signal]) if t in earnings}
+    return select_orders(*args, excluded_entries=excluded), excluded, sessions
 
 
 def render_orders(payload, results_through):
@@ -189,12 +206,10 @@ def main():
     if not rows:
         raise ValueError("No current signal bars")
     day = pd.DataFrame(rows).set_index("ticker")
-    earnings_sessions = next_trading_sessions(signal_date, count=5)
-    earnings = fetch_earnings_for_sessions(earnings_sessions)
-    entry_tickers = set(day.index[day.entry_signal])
-    excluded = {ticker: earnings[ticker] for ticker in sorted(entry_tickers & set(earnings))}
-    orders = select_orders(day, positions, float(equity.iloc[-1].cash), execution,
-                           config.TRANSACTION_COST_BPS / 10000, config.MAX_HOLD_DAYS, excluded_entries=excluded)
+    print(f"Loaded {len(day)} current prices, {len(positions)} holdings and {int(day.entry_signal.sum())} entry signals")
+    orders, excluded, earnings_sessions = screened_orders(
+        day, positions, float(equity.iloc[-1].cash), signal_date, execution,
+        config.TRANSACTION_COST_BPS / 10000, config.MAX_HOLD_DAYS)
     payload = dict(signal_date=str(signal_date.date()), execution_date=str(execution.date()),
                    generated_at=pd.Timestamp.now(tz="UTC").isoformat(), orders=orders,
                    evaluated_tickers=len(rows), excluded_stale_tickers=stale)

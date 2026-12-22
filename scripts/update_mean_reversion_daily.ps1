@@ -26,6 +26,20 @@ $privateMemberRoot = Join-Path $stateRoot "member-pages"
 $privateMeanReversionPage = Join-Path $privateMemberRoot "mean-reversion-members.html"
 
 New-Item -ItemType Directory -Force -Path $stateRoot, $logDirectory, $privateMemberRoot | Out-Null
+function Invoke-MeanPython {
+    param([string]$Executable, [string[]]$Arguments, [string]$Stage)
+    # Windows PowerShell 5 treats stderr as ErrorRecord objects. Drain the entire
+    # stream, redact credentials, then check the native exit status.
+    $ErrorActionPreference = 'Continue'
+    if (-not (Test-Path -LiteralPath $Executable)) { throw "Missing Python for $Stage" }
+    Write-Output "Mean Reversion - $Stage"
+    & $Executable -u @Arguments 2>&1 | ForEach-Object {
+        $_.ToString() -replace '(?i)(api[_-]?key|access_token|token)=([^&\s]+)', '$1=[redacted]'
+    } | Tee-Object -FilePath $commandLog -Append -ErrorAction Stop
+    $code = $LASTEXITCODE
+    if ($code -ne 0) { throw "Mean Reversion $Stage failed (exit $code). See $commandLog" }
+}
+
 Start-Transcript -Path $log -Append
 
 try {
@@ -66,26 +80,23 @@ try {
 
     Push-Location $revMurphyRoot
     try {
-        & $python "main_long_short_next_open.py" --end $today --output-dir $backtestOutput --no-force-final-exit --max-tickers 0 --long-positions 5 --long-only --long-gross-ratio 1.0 --max-per-cluster 0 2>&1 | Tee-Object -FilePath $commandLog -Append
-        if ($LASTEXITCODE -ne 0) { throw "Mean Reversion long-only next-day MOO 5x0 backtest refresh failed." }
+        Invoke-MeanPython -Executable $python -Stage 'backtest' -Arguments @("main_long_short_next_open.py", '--end', $today, '--output-dir', $backtestOutput, '--no-force-final-exit', '--max-tickers', '0', '--long-positions', '5', '--long-only', '--long-gross-ratio', '1.0', '--max-per-cluster', '0')
     }
     finally { Pop-Location }
 
     Push-Location $checkout
     try {
+        $memberPage = Join-Path $checkout "members.html"
         $nextOrders = Join-Path (Split-Path -Parent $privateMeanReversionPage) "mean-reversion-next-orders.json"
         $calendarPython = "C:\Users\uyenl\.cache\codex-runtimes\codex-primary-runtime\dependencies\python\python.exe"
         $previousPythonPath = $env:PYTHONPATH
         try {
             $env:PYTHONPATH = "$checkout;C:\junk\stocks\HAA\.packages"
-            & $calendarPython "mean_reversion_next_orders.py" --source $backtestOutput --price-source $dailyPriceRoot --output $nextOrders 2>&1 | Tee-Object -FilePath $commandLog -Append
-            if ($LASTEXITCODE -ne 0) { throw "Mean Reversion next-session MOO order generation failed." }
+            Invoke-MeanPython -Executable $calendarPython -Stage 'next-session alerts' -Arguments @("mean_reversion_next_orders.py", '--source', $backtestOutput, '--price-source', $dailyPriceRoot, '--output', $nextOrders)
         }
         finally { $env:PYTHONPATH = $previousPythonPath }
-        & $python "generate_mean_reversion_page.py" --source $backtestOutput --price-source $dailyPriceRoot --output "mean-reversion.html" --audience public --members-page (Join-Path $checkout "members.html") 2>&1 | Tee-Object -FilePath $commandLog -Append
-        if ($LASTEXITCODE -ne 0) { throw "Mean Reversion public page generation failed." }
-        & $python "generate_mean_reversion_page.py" --source $backtestOutput --price-source $dailyPriceRoot --next-orders $nextOrders --output $privateMeanReversionPage --audience member --members-page (Join-Path $checkout "members.html") 2>&1 | Tee-Object -FilePath $commandLog -Append
-        if ($LASTEXITCODE -ne 0) { throw "Mean Reversion member page generation failed." }
+        Invoke-MeanPython -Executable $python -Stage 'public page' -Arguments @("generate_mean_reversion_page.py", '--source', $backtestOutput, '--price-source', $dailyPriceRoot, '--output', "mean-reversion.html", '--audience', 'public', '--members-page', $memberPage)
+        Invoke-MeanPython -Executable $python -Stage 'member page' -Arguments @("generate_mean_reversion_page.py", '--source', $backtestOutput, '--price-source', $dailyPriceRoot, '--next-orders', $nextOrders, '--output', $privateMeanReversionPage, '--audience', 'member', '--members-page', $memberPage)
         Write-Output "Private Mean Reversion member page: $privateMeanReversionPage"
 
         if (-not $Publish) {
