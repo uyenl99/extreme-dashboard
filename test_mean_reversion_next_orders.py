@@ -2,6 +2,7 @@ import io
 import json
 import sys
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -9,11 +10,13 @@ import numpy as np
 import pandas as pd
 
 from mean_reversion_next_orders import (
+    calendar_rows,
     fetch_earnings_for_sessions,
     latest_signal,
     next_trading_sessions,
     render_orders,
     select_orders,
+    screened_orders,
     session_dates,
 )
 
@@ -27,6 +30,48 @@ class JsonResponse(io.BytesIO):
 
 
 class NextOrdersTests(unittest.TestCase):
+    def test_dated_empty_calendar_and_bad_responses(self):
+        payload = {"data": {"asOf": "Tue, Dec 29, 2026", "headers": None, "rows": None},
+                   "status": {"rCode": 200}, "message": None}
+        date = "2026-12-29"
+        self.assertEqual(calendar_rows(payload, date), [])
+        for bad in [dict(payload, status={"rCode": 500}), dict(payload, message="failed"),
+                    dict(payload, data=None), dict(payload, data={"rows": None}),
+                    dict(payload, data={"asOf": date, "headers": None}),
+                    dict(payload, data={"rows": [{}]})]:
+            with self.assertRaises(ValueError):
+                calendar_rows(bad, date)
+        with self.assertRaises(ValueError):
+            calendar_rows(payload, "2026-12-28")
+
+    def test_exit_only_never_contacts_nasdaq(self):
+        day = pd.DataFrame([dict(ticker='AAA', close=90., qpi=.3, ibs=.92,
+                                 entry_signal=False, exit_signal=True)]).set_index('ticker')
+        positions = pd.DataFrame([dict(ticker='AAA', side='long', entry_date='2026-12-10', shares=10.)])
+        with patch('mean_reversion_next_orders.fetch_earnings_for_sessions') as fetch:
+            args = (day, positions, 100., pd.Timestamp('2026-12-21'), pd.Timestamp('2026-12-22'), .0005, None)
+            orders, excluded, _ = screened_orders(*args)
+            self.assertEqual([(o['action'], o['ticker']) for o in orders], [('Exit','AAA')])
+            self.assertEqual(excluded, {})
+            day.loc['AAA', 'exit_signal'] = False
+            self.assertEqual(screened_orders(*args)[0], [])
+            fetch.assert_not_called()
+
+    def test_buys_require_verified_calendar(self):
+        day = pd.DataFrame([dict(ticker=t, close=90., qpi=q, ibs=.04, entry_signal=True, exit_signal=False)
+                            for t,q in [('AAA',.01), ('BBB',.02)]]).set_index('ticker')
+        positions = pd.DataFrame(columns=['ticker','side','entry_date','shares'])
+        args = (day, positions, 1000., pd.Timestamp('2026-12-21'), pd.Timestamp('2026-12-22'), .0005, None)
+        with patch('mean_reversion_next_orders.fetch_earnings_for_sessions') as fetch:
+            fetch.return_value = {'AAA':'2026-12-23'}
+            orders, excluded, sessions = screened_orders(*args)
+            self.assertEqual(len(sessions), 5)
+            self.assertEqual(excluded, fetch.return_value)
+            self.assertEqual([o['ticker'] for o in orders], ['BBB'])
+            fetch.side_effect = RuntimeError('unavailable')
+            with self.assertRaisesRegex(RuntimeError, 'unavailable'):
+                screened_orders(*args)
+
     def test_calendar_weekend_holiday_and_preclose(self):
         self.assertEqual(tuple(str(d.date()) for d in session_dates("2026-09-04T17:00:00-04:00")), ("2026-09-04", "2026-09-08"))
         self.assertEqual(tuple(str(d.date()) for d in session_dates("2026-09-08T15:00:00-04:00")), ("2026-09-04", "2026-09-08"))

@@ -63,8 +63,15 @@ earnings calendars for the next five NYSE sessions. A ticker with an earnings
 event in that window is removed from both portfolio entries and new-entry
 alerts, allowing the next-ranked eligible ticker to take its place. Both paths
 use the same five-session Nasdaq earnings rule. Exit orders are never
-suppressed. The run fails instead of publishing unverified entries if the
-calendar is unavailable. Historical sessions before the latest execution date
+suppressed. If the preliminary order list contains no buys, the alert
+generator needs no calendar and retains any exits. If any buy is possible,
+the run still fails when the five-session calendar cannot be verified.
+A successful date-matched Nasdaq response with explicit null headers and
+null rows is an empty calendar day. Missing data and date mismatches fail verification.
+For a screened entry session, the verified Nasdaq responses are saved locally
+under `verified_earnings/YYYY-MM-DD.json` by execution date. The production
+backtest revalidates these responses and reuses only a matching signal date
+and five-session window. The command log records every Python stage and redacted traceback. Historical sessions before the latest execution date
 are not changed.
 
 The generator also synchronizes the Mean Reversion statistics on
