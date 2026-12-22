@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 
 from mean_reversion_next_orders import (
+    calendar_rows,
     fetch_earnings_for_sessions,
     latest_signal,
     next_trading_sessions,
@@ -29,6 +30,20 @@ class JsonResponse(io.BytesIO):
 
 
 class NextOrdersTests(unittest.TestCase):
+    def test_dated_empty_calendar_and_bad_responses(self):
+        payload = {"data": {"asOf": "Tue, Dec 29, 2026", "headers": None, "rows": None},
+                   "status": {"rCode": 200}, "message": None}
+        date = "2026-12-29"
+        self.assertEqual(calendar_rows(payload, date), [])
+        for bad in [dict(payload, status={"rCode": 500}), dict(payload, message="failed"),
+                    dict(payload, data=None), dict(payload, data={"rows": None}),
+                    dict(payload, data={"asOf": date, "headers": None}),
+                    dict(payload, data={"rows": [{}]})]:
+            with self.assertRaises(ValueError):
+                calendar_rows(bad, date)
+        with self.assertRaises(ValueError):
+            calendar_rows(payload, "2026-12-28")
+
     def test_exit_only_never_contacts_nasdaq(self):
         day = pd.DataFrame([dict(ticker='AAA', close=90., qpi=.3, ibs=.92,
                                  entry_signal=False, exit_signal=True)]).set_index('ticker')

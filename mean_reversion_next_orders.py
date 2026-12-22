@@ -65,15 +65,36 @@ def next_trading_sessions(signal_date, count=5):
     return sessions
 
 
+def calendar_rows(payload, date):
+    """Nasdaq can return explicit null headers and rows for a dated empty day."""
+    data = payload.get("data")
+    status = payload.get("status", {})
+    if (not isinstance(data, dict) or not isinstance(status, dict)
+            or status.get("rCode", 200) != 200 or status.get("bCodeMessage")
+            or status.get("developerMessage") or payload.get("message")):
+        raise ValueError(f"Nasdaq calendar error for {date}")
+    expected = pd.Timestamp(date)
+    if "asOf" in data and pd.Timestamp(data["asOf"]) != expected:
+        raise ValueError(f"Nasdaq returned the wrong calendar date for {date}")
+    rows = data.get("rows")
+    if (rows is None and "rows" in data and "headers" in data
+            and data["headers"] is None and data.get("asOf") and status.get("rCode") == 200):
+        print(f"Nasdaq reports no earnings rows for {date}")
+        return []
+    if not isinstance(rows, list) or any(
+            not isinstance(row, dict) or not str(row.get("symbol") or "").strip() for row in rows):
+        raise ValueError(f"Invalid Nasdaq calendar rows for {date}")
+    return rows
+
+
 def fetch_earnings_for_sessions(sessions, opener=urllib.request.urlopen):
     """Return ticker -> earnings date from Nasdaq; raise if any session is unavailable."""
     earnings = {}
     headers = {
-        "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-        "Accept-Language": "en-US,en;q=0.9",
+        "User-Agent": "Mozilla/5.0",
         "Accept": "application/json, text/plain, */*",
         "Origin": "https://www.nasdaq.com",
-        "Referer": "https://www.nasdaq.com/market-activity/earnings",
+        "Referer": "https://www.nasdaq.com/",
     }
     for session in sessions:
         date = pd.Timestamp(session).strftime("%Y-%m-%d")
@@ -84,10 +105,7 @@ def fetch_earnings_for_sessions(sessions, opener=urllib.request.urlopen):
                 request = urllib.request.Request(url, headers=headers)
                 with opener(request, timeout=30) as response:
                     payload = json.load(response)
-                data = payload.get("data")
-                if not isinstance(data, dict) or not isinstance(data.get("rows"), list):
-                    raise ValueError(f"Nasdaq returned no earnings rows collection for {date}")
-                for row in data["rows"]:
+                for row in calendar_rows(payload, date):
                     ticker = str(row.get("symbol", "")).strip().upper()
                     if ticker:
                         earnings.setdefault(ticker, date)
