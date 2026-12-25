@@ -4,8 +4,8 @@
   "execution_date": "2026-12-01",
   "pending": false,
   "execution": "next-session open",
-  "portfolio_return": 0.008864203396566905,
-  "entry_equity_factor": 1.005914737261865,
+  "portfolio_return": 0.008864203799293202,
+  "entry_equity_factor": 1.0059147376634143,
   "previous_weights": {
     "SPY": 0.2539996867687554,
     "IWM": 0.2556804653257881,
@@ -38,7 +38,7 @@
     "PDBC": {
       "entry_open": 17.770000457763672,
       "latest_close": 10.75,
-      "total_return": -0.0221998095253666
+      "total_return": -0.022199724992033487
     },
     "SGOV": {
       "entry_open": 100.41000366210938,
