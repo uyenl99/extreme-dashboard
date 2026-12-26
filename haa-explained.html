@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hybrid Asset Allocation (HAA) Explained | Extreme Trading Inc.</title>
+<meta name="description" content="Learn how HAA ranks eight ETFs, uses TIP as a warning signal and shifts into Treasuries. Follow three examples of monthly portfolio decisions.">
+<link rel="canonical" href="https://www.extremetradinginc.com/haa-explained.html">
+<link rel="stylesheet" href="phase1-site/site.css">
+<script defer src="/site-auth-nav.js?v=5"></script>
+<style>
+article{max-width:780px;margin:auto;padding:42px clamp(16px,4vw,40px);font:1.08rem/1.65 Arial,sans-serif;color:#19324b}
+article h1{font-size:clamp(2rem,5vw,3rem);line-height:1.12;margin:.45em 0}
+article h2{font-size:1.45rem;line-height:1.3;margin-top:1.7em}
+article a{color:#0759a3;text-underline-offset:3px}
+article li{margin:.65em 0}
+table{border-collapse:collapse;width:100%;font-size:.95em}
+th,td{text-align:left;padding:.6em;border-bottom:1px solid #cbd5df;vertical-align:top}
+thead,aside{background:#edf3f8}
+aside{padding:1em;border-left:4px solid #0759a3;margin:1.5em 0}
+@media(max-width:680px){nav{flex-wrap:wrap}.navlinks{display:flex;flex-wrap:wrap;gap:10px}.navlinks a{margin:0}}
+</style></head>
+<body>
+<nav class="site-nav"><strong class="brand">Extreme Trading Inc.</strong><div class="navlinks"><a href="index.html">Home</a><a href="strategies.html">Strategies</a><a href="subscribe.html">Subscribe</a><a href="members.html">Login</a><a href="about.html">About</a><a href="contact.html">Contact</a></div></nav>
+<main><article>
+<a href="strategies.html">All strategies</a>
+<h1>Hybrid Asset Allocation (HAA) explained</h1>
+<p>Imagine stocks have had a strong year. At the end of the month, a strategy that ranks investments by recent returns sells every stock it owns and moves into Treasury bills. What changed?</p>
+<p>For Hybrid Asset Allocation, the answer could be a single bond fund. Before HAA decides which investments to own, it checks whether an inflation-protected Treasury fund is gaining or losing ground across several time periods.</p>
+<p>Wouter J. Keller and Jan Willem Keuning introduced HAA in <a href="#sources">their 2023 paper</a>. The balanced version combines two ways to manage risk. One checks the trend of each potential holding. The other can move the entire portfolio into a defensive position.</p>
+<h2>How HAA measures momentum</h2>
+<p>At each month-end, HAA averages an investment’s total returns over the past 1, 3, 6 and 12 months. Total return includes reinvested distributions. Each period gets the same weight.</p>
+<aside><strong>A sample calculation</strong><br>Suppose SPY returned 3% over one month, 8% over three months, 12% over six months and 20% over a year. Its momentum score would be <strong>(3% + 8% + 12% + 20%) / 4 = 10.75%</strong>. That score summarizes past returns. It doesn’t predict next month’s gain.</aside>
+<h2>Why one bond fund can change the whole portfolio</h2>
+<p>The authors call TIP, an exchange-traded fund that holds Treasury Inflation-Protected Securities, the “canary.” These securities adjust their principal for inflation, but their market prices can still fall when inflation-adjusted interest rates rise. The authors chose TIP to flag conditions that can put pressure on both stocks and bonds.</p>
+<p>HAA compares two defensive funds each month. BIL holds short-term Treasury bills and IEF holds 7–10 year Treasury bonds. The fund with the higher momentum score becomes the defensive choice.</p>
+<p><strong>If TIP scores zero or below,</strong> the entire portfolio goes to that defensive fund. This rule applies even if stocks are rising or both defensive funds have negative scores.</p>
+<h2>How HAA picks four investments</h2>
+<p>When TIP scores above zero, HAA ranks the eight funds in the original balanced model.</p>
+<table>
+<thead><tr><th>Market</th><th>Funds in the original paper</th></tr></thead>
+<tbody>
+<tr><th>U.S. stocks</th><td>SPY for large companies and IWM for small companies</td></tr>
+<tr><th>International stocks</th><td>VEA for developed markets and VWO for emerging markets</td></tr>
+<tr><th>Real estate and commodities</th><td>VNQ for real estate and DBC for commodities</td></tr>
+<tr><th>U.S. Treasuries</th><td>IEF for intermediate maturities and TLT for long maturities</td></tr>
+</tbody></table>
+<p>The four highest scores each earn a 25% share. This comparison is called <strong>relative momentum</strong>. HAA then checks whether each winner’s score is positive. This second test is called <strong>absolute momentum</strong>.</p>
+<p>For every winner scoring zero or below, its 25% goes to the defensive fund. IEF can appear in both roles, so its final weight can exceed 25%.</p>
+<h2>Three ways a month can play out</h2>
+<p>In these hypothetical examples, BIL scores higher than IEF.</p>
+<table>
+<thead><tr><th>Month-end signals</th><th>Target allocation</th></tr></thead>
+<tbody>
+<tr><td>TIP and all four leaders are positive.</td><td>25% each in SPY, IWM, VEA and VNQ</td></tr>
+<tr><td>TIP is positive. Only SPY and DBC have positive scores among the eight funds.</td><td>25% SPY, 25% DBC and 50% BIL</td></tr>
+<tr><td>TIP falls to zero, even as SPY continues to rise.</td><td>100% BIL</td></tr>
+</tbody></table>
+<p>The last example explains the opening puzzle. A strong stock market can coexist with a weak TIP signal. HAA follows the bond signal until the next monthly review.</p>
+<h2>What investors give up</h2>
+<p>A conventional 60/40 portfolio periodically returns to 60% stocks and 40% bonds. HAA can cut stock exposure to zero. That flexibility can help during a sustained decline, but it can also leave the portfolio on the sidelines during a fast recovery.</p>
+<p>Monthly reviews leave time for losses between signals. A small move around zero can trigger a large trade, and repeated reversals can increase costs. Even the defensive allocation can lose money, especially when IEF is selected and interest rates rise.</p>
+<h2>How our backtest differs from the paper</h2>
+<p>Our main model uses EFA and EEM for international stocks and PDBC for commodities. For Treasury bills, we use BIL until SGOV becomes available in 2020, then switch to SGOV.</p>
+<p>We calculate signals at the month-end close and simulate trades at the next trading session’s open. We deduct 0.05% of each amount bought or sold. These choices can produce different results from the paper.</p>
+<p><a href="haa.html"><strong>View HAA backtest results</strong></a> &middot; <a href="hypothetical-performance.html">How to interpret simulated results</a></p>
+<h2 id="sources">Sources and further reading</h2>
+<ol>
+<li>Wouter J. Keller and Jan Willem Keuning (2023). <a href="https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4346906">Dual and Canary Momentum with Rising Yields/Inflation: Hybrid Asset Allocation (HAA)</a>.</li>
+<li><a href="https://jennifersjw.wordpress.com/wp-content/uploads/2024/04/ssrn-id4346906.pdf">Full text of the same paper (PDF)</a>, including the allocation rules and historical simulations.</li>
+</ol>
+<p><small>For educational purposes only. All investments involve risk of loss. Hypothetical results do not guarantee future performance.</small></p>
+</article></main></body></html>
