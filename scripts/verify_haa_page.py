@@ -24,7 +24,9 @@ public=(ROOT/'haa.html').read_text(encoding='utf-8'); member=(ROOT/'api/_member-
 assert public==render(source,'public') and member==render(source,'member'),'Committed pages differ from generator'
 for marker in ['id="current-month"','data-model-weights','<h2>Latest Alert</h2>','<h2>Latest 20 Historical Trades</h2>']:
     assert marker not in public and marker in member
-for marker in ['haa-equity-chart','haa-dbc-chart','Strategy FAQ','Trading Costs and Execution Timing','After Publication']:
+for marker in ['haa-dbc-chart','Trading Costs and Execution Timing','After Publication','Longer History']:
+    assert marker not in public and marker not in member
+for marker in ['haa-equity-chart','Strategy FAQ','Portfolio Comparison','Monthly Returns']:
     assert marker in public and marker in member
 p=Tables(); p.feed(public)
 monthly=next(t for t in p.tables if t[0][:2]==['Year','Jan'])
@@ -72,7 +74,7 @@ assert info['cash_etf']=='SGOV' and info['execution']=='next-session open'
 assert snapshot['execution']=='next-session open'
 assert pd.Timestamp(snapshot['execution_date'])>targets.index[-1]
 assert 'next trading session open' in public
-assert 'Longer History' in public and 'December 2015' in public
+assert 'December 2015' in public
 assert (targets.loc[targets.index<'2020-06-01','SGOV']==0).all()
 assert (targets.loc[targets.index>='2020-06-01','BIL']==0).all()
 assert (targets.loc[targets.index<'2020-06-01','BIL']>0).any()
