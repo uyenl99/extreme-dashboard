@@ -1,10 +1,14 @@
 param(
     [Parameter(Mandatory = $true)]
     [ValidateSet("extreme-os", "mean-reversion", "momentum-etf1", "momentum-etf2", "momentum-stocks", "haa", "combined")]
-    [string]$Card
+    [string]$Card,
+    [ValidatePattern('^\d+$')][string]$ResumeWorkflowRun,
+    [ValidatePattern('^\d+$')][string]$VerifyMergedPr
 )
 
 $ErrorActionPreference = "Stop"
+if ($ResumeWorkflowRun -and ($Card -ne 'extreme-os' -or $VerifyMergedPr)) { throw 'Workflow recovery is only valid for Extreme OS.' }
+if ($VerifyMergedPr -and $Card -eq 'combined') { throw 'Combined Portfolio must regenerate after its sources succeed.' }
 
 $repo = "uyenl99/extreme-dashboard"
 $gh = "C:\Program Files\GitHub CLI\gh.exe"
@@ -159,18 +163,23 @@ function Invoke-NativeQuiet([scriptblock]$Action) {
 }
 
 function Wait-ForWorkflowRun([string]$RunId) {
-    for ($attempt = 1; $attempt -le 360; $attempt++) {
+    $deadline = (Get-Date).AddHours(3)
+    $attempt = 0
+    do {
+        $attempt++
         $result = Invoke-NativeQuiet { & $gh api "repos/$repo/actions/runs/$RunId" }
         if ($result.ExitCode -eq 0) {
             $state = ($result.Output -join "`n") | ConvertFrom-Json
             if ($state.status -eq "completed") {
                 if ($state.conclusion -ne "success") { throw "Extreme OS workflow concluded $($state.conclusion)." }
-                return
+                return $state
             }
+            if ($attempt % 20 -eq 1) { Write-Host "Workflow $RunId is $($state.status)." }
         }
+        elseif ($attempt % 10 -eq 1) { Write-Warning "GitHub workflow lookup failed; retrying run $RunId." }
         Start-Sleep -Seconds 10
-    }
-    throw "Timed out waiting for the Extreme OS workflow."
+    } while ((Get-Date) -lt $deadline)
+    throw "Extreme OS workflow $RunId still unconfirmed after 3 hours. Resume with -Card extreme-os -ResumeWorkflowRun $RunId after it succeeds."
 }
 
 function Wait-ForVercelCheck([string]$PullRequestUrl) {
@@ -192,17 +201,31 @@ function Wait-ForVercelCheck([string]$PullRequestUrl) {
     if ($LASTEXITCODE -ne 0) { throw "Vercel preview check failed: $PullRequestUrl" }
 }
 
+function Test-DeploymentIncludesCommit([string]$Commit, [string]$Deployed) {
+    if ($Commit -notmatch '^[0-9a-f]{40}$' -or $Deployed -notmatch '^[0-9a-f]{40}$') { return $false }
+    if ($Deployed -eq $Commit) { return $true }
+    $compare = Invoke-NativeQuiet { & $gh api "repos/$repo/compare/$Commit...$Deployed" --jq '.status' }
+    return ($compare.ExitCode -eq 0 -and [string]$compare.Output -eq 'ahead')
+}
+
 function Wait-ForPages([string]$Commit) {
-    for ($attempt = 1; $attempt -le 60; $attempt++) {
+    $deadline = (Get-Date).AddMinutes(30)
+    $retried = $false
+    do {
         $result = Invoke-NativeQuiet { & $gh api "repos/$repo/pages/builds/latest" }
         if ($result.ExitCode -eq 0) {
             $build = ($result.Output -join "`n") | ConvertFrom-Json
-            if ($build.commit -eq $Commit -and $build.status -eq "built") { return }
-            if ($build.commit -eq $Commit -and $build.status -eq "errored") { throw "GitHub Pages failed to publish $Commit." }
+            if ($build.status -eq 'built' -and (Test-DeploymentIncludesCommit $Commit $build.commit)) { return }
+            if ($build.status -eq 'errored' -and -not $retried -and (Test-DeploymentIncludesCommit $Commit $build.commit)) {
+                $retried = $true
+                Write-Warning "Pages build failed for $($build.commit); requesting one rebuild."
+                $retry = Invoke-NativeQuiet { & $gh api --method POST "repos/$repo/pages/builds" }
+                if ($retry.ExitCode -ne 0) { Write-Warning 'Could not request rebuild; waiting for a successful containing build.' }
+            }
         }
         Start-Sleep -Seconds 10
-    }
-    throw "Timed out waiting for GitHub Pages to publish $Commit."
+    } while ((Get-Date) -lt $deadline)
+    throw "GitHub Pages could not be verified for $Commit after 30 minutes. Check production before rerunning."
 }
 
 function Wait-ForVercelProduction([string]$Commit) {
@@ -395,6 +418,10 @@ try {
         $incomplete = @(Wait-ForCombinedInputsCurrent)
         if ($incomplete.Count) {
             $message = "Combined Portfolio retained its previous valid version because these card updates are incomplete: $($incomplete -join ', ')."
+            $alert = Publish-StrategyFailureAlert -Stage "$cardName - Input freshness check" -FailureMessage $message `
+                -LogPath $log -PullRequestUrl '' -RunStarted $runStarted -StatusRoot $statusRoot
+            $failureAlertPath = $alert.desktop_alert_path
+            if (-not $failureAlertPath) { $failureAlertPath = $alert.record_path }
             Write-CardStatus -Status "Skipped" -Stage "Input freshness check" -Message $message -PullRequestUrl $null
             Write-Host $message
             return
@@ -406,20 +433,58 @@ try {
     $hasMutex = $mutex.WaitOne([TimeSpan]::FromHours(7))
     if (-not $hasMutex) { throw "Timed out waiting for the independent card publication slot." }
 
+    if ($VerifyMergedPr) {
+        Set-CardStage "Verify existing production deployment"
+        $info = & $gh api "repos/$repo/pulls/$VerifyMergedPr" | ConvertFrom-Json
+        if ($LASTEXITCODE -ne 0 -or !$info.merged_at -or $info.head.ref -ne $previewBranch -or
+            $info.head.repo.full_name -ne $repo -or $info.base.ref -ne 'main' -or
+            ([datetimeoffset]$info.merged_at).LocalDateTime.Date -ne (Get-Date).Date) {
+            throw 'Recovery needs a same-day merged PR for this card from this repository.'
+        }
+        $prUrl = $info.html_url
+        $mergeSha = $info.merge_commit_sha
+        Wait-ForVercelProduction $mergeSha
+        Wait-ForPages $mergeSha
+        $message = "$cardName production reverified. PR: $prUrl"
+        Write-CardStatus -Status Succeeded -Stage Complete -Message $message -PullRequestUrl $prUrl
+        Resolve-CardFailureAlertIfPresent $message
+        Write-Host $message
+        return
+    }
     Set-CardStage "Prepare isolated branch"
-    Close-PriorCardPr
+    if (-not $ResumeWorkflowRun) { Close-PriorCardPr }
     if ($Card -eq "extreme-os") {
         & $git -C $webRoot fetch origin main
         if ($LASTEXITCODE -ne 0) { throw "Could not fetch main before Extreme OS dispatch." }
         & $git -C $webRoot checkout -f -B main origin/main
         if ($LASTEXITCODE -ne 0) { throw "Could not synchronize main before Extreme OS dispatch." }
         Set-CardStage "Run Extreme OS data workflow"
-        $dispatch = & $gh workflow run update-performance.yml --repo $repo --ref main -f "preview_branch=$previewBranch" 2>&1
-        $match = [regex]::Match("$dispatch", 'actions/runs/(\d+)')
-        if (-not $match.Success) { throw "Extreme OS dispatch did not return a run ID: $dispatch" }
-        Wait-ForWorkflowRun $match.Groups[1].Value
+        if (-not $ResumeWorkflowRun) {
+            $dispatch = & $gh workflow run update-performance.yml --repo $repo --ref main -f "preview_branch=$previewBranch" 2>&1
+            $match = [regex]::Match("$dispatch", 'actions/runs/(\d+)')
+            if (-not $match.Success) { throw "Extreme OS dispatch did not return a run ID: $dispatch" }
+            $ResumeWorkflowRun = $match.Groups[1].Value
+        }
+        Write-Host "Verifying Extreme OS workflow run $ResumeWorkflowRun"
+        $workflow = Wait-ForWorkflowRun $ResumeWorkflowRun
+        if ($workflow.path -ne '.github/workflows/update-performance.yml' -or $workflow.head_branch -ne 'main' -or
+            ([datetimeoffset]$workflow.created_at).LocalDateTime.Date -ne (Get-Date).Date) {
+            throw 'Unexpected Extreme OS workflow, branch or trading day.'
+        }
         & $git -C $webRoot fetch origin "+refs/heads/$previewBranch`:refs/remotes/origin/$previewBranch"
         if ($LASTEXITCODE -ne 0) { throw "Could not fetch the Extreme OS card branch." }
+        # A queued workflow checks out main when the job starts, not at dispatch.
+        $tip = & $git -C $webRoot rev-parse "origin/$previewBranch"
+        if ($LASTEXITCODE -ne 0) { throw 'Could not resolve Extreme OS preview commit.' }
+        & $git -C $webRoot merge-base --is-ancestor $workflow.head_sha $tip
+        if ($LASTEXITCODE -ne 0) { throw 'Extreme OS branch does not include the workflow source.' }
+        if ($tip -ne (& $git -C $webRoot rev-parse origin/main)) {
+            $timestamp = & $git -C $webRoot show -s --format=%cI $tip
+            if ($LASTEXITCODE -ne 0 -or ([datetimeoffset]$timestamp) -lt ([datetimeoffset]$workflow.created_at) -or
+                ([datetimeoffset]$timestamp) -gt ([datetimeoffset]$workflow.updated_at)) {
+                throw 'Extreme OS preview commit is outside the successful workflow window.'
+            }
+        }
         & $git -C $webRoot checkout -f -B $previewBranch "origin/$previewBranch"
         if ($LASTEXITCODE -ne 0) { throw "Could not check out the Extreme OS card branch." }
     }
