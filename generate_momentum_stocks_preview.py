@@ -13,6 +13,18 @@ import pandas as pd
 from strategy_positions import calculate_open_positions
 
 
+def first_nyse_session_on_or_after(date):
+    import pandas_market_calendars as mcal
+
+    start = pd.Timestamp(date).normalize()
+    schedule = mcal.get_calendar("NYSE").schedule(
+        start_date=start.date(), end_date=(start + pd.Timedelta(days=14)).date()
+    )
+    if schedule.empty:
+        raise ValueError(f"No NYSE session found on or after {start:%Y-%m-%d}")
+    return pd.Timestamp(schedule.index[0]).normalize().tz_localize(None)
+
+
 def parse_args():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--strategy-root", type=Path, required=True)
@@ -32,7 +44,7 @@ def main():
     signal_dates = sorted(pd.Timestamp(value).normalize() for value in membership["date"].unique())
     executable_dates = [
         signal_date for signal_date in signal_dates
-        if pd.bdate_range(signal_date + pd.Timedelta(days=1), periods=1)[0] <= latest_date
+        if first_nyse_session_on_or_after(signal_date + pd.Timedelta(days=1)) <= latest_date
     ]
     if not executable_dates:
         raise RuntimeError("No completed signal has an executable MOO session")
@@ -59,7 +71,7 @@ def main():
         latest_date,
     )
     next_month = (latest_date.to_period("M") + 1).to_timestamp()
-    execution_date = pd.bdate_range(next_month, periods=1)[0]
+    execution_date = first_nyse_session_on_or_after(next_month)
     preview["execution_date"] = f"{execution_date:%Y-%m-%d}"
     preview["preliminary"] = True
     current_membership = membership.loc[
@@ -79,9 +91,7 @@ def main():
         (current_closes.index > current_signal_date)
         & (current_closes.index <= latest_date)
     ]
-    requested_entry = pd.bdate_range(
-        current_signal_date + pd.Timedelta(days=1), periods=1
-    )[0]
+    requested_entry = first_nyse_session_on_or_after(current_signal_date + pd.Timedelta(days=1))
     price_dates = price_dates[
         (price_dates >= requested_entry) & (price_dates <= latest_date)
     ]
@@ -145,3 +155,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+
